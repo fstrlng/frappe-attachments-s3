@@ -55,6 +55,28 @@ class TestS3FileAttachment(unittest.TestCase):
 
 		self.assertEqual(file_doc.content_hash, 'a-content-hash')
 
+	def test_new_communication_attachment_copies_source_s3_hash(self):
+		file_doc = S3File({
+			'doctype': 'File',
+			'file_url': '/s3/original/drawing.png',
+			'attached_to_doctype': 'Communication',
+			'attached_to_name': 'communication',
+		})
+		with patch.object(file_doc, 'is_new', return_value=True), patch.object(
+			frappe.db, 'get_value', return_value='original-hash'
+		) as lookup, patch.object(File, 'validate', lambda doc: None):
+			file_doc.validate()
+		lookup.assert_called_once_with('File', 'original', 'content_hash')
+		self.assertEqual(file_doc.content_hash, 'original-hash')
+
+	def test_missing_source_hash_is_not_guessed(self):
+		file_doc = S3File({'doctype': 'File', 'file_url': '/s3/missing/drawing.png'})
+		with patch.object(file_doc, 'is_new', return_value=True), patch.object(
+			frappe.db, 'get_value', return_value=None
+		), patch.object(File, 'validate', lambda doc: None):
+			file_doc.validate()
+		self.assertFalse(file_doc.content_hash)
+
 	def test_public_s3_file_does_not_require_guest_read_permission(self):
 		"""A public File remains available when the request is anonymous."""
 		file_doc = Mock(is_private=0)

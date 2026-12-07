@@ -64,6 +64,15 @@ class S3File(File):
         survive ordinary File updates such as changing its privacy setting.
         """
         content_hash = self.content_hash if self.is_s3_file else None
+        if self.is_s3_file and not content_hash and self.is_new():
+            # Communication.add_attachments creates a new File using only
+            # the original URL and privacy flag, without copying its hash.
+            import frappe
+            from frappe_s3_attachment.controller import get_file_id_from_s3_url
+
+            source_id = get_file_id_from_s3_url(self.file_url)
+            if source_id and source_id != self.name:
+                content_hash = frappe.db.get_value('File', source_id, 'content_hash')
         super().validate()
         if self.is_s3_file:
             self.content_hash = content_hash
